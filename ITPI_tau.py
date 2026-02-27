@@ -15,6 +15,15 @@ class flowclass(ABC):
     def _getVarsFromCase(self, cc) -> tuple[np.ndarray, np.ndarray]:
         pass
 
+    def _grp(self, key: str) -> h5py.Group:
+        return cast(h5py.Group, self.f5[key])
+
+    def _scalar(self, grp: h5py.Group, key: str) -> float:
+        return float(cast(h5py.Dataset, grp[key])[()])
+
+    def _ds(self, grp: h5py.Group, key: str) -> np.ndarray:
+        return cast(h5py.Dataset, grp[key])[:]
+
 
 class pgdata:
 
@@ -71,21 +80,13 @@ class pgdata:
 
 class tauRamp(flowclass):
 
-    cases = [(re, alp) for alp in [-4, -3, -2, -1, 5, 10, 15, 20]
+    cases = [(re, alp) for alp in [-4, -3, -2, -1, 5, 10, 15, 20] 
              for re in (300, 670)]
 
     def __init__(self):
         self.f5 = h5py.File('./BLramp.h5', 'r')
         self.name = lambda nn: f'Re{nn[0]}_alp{nn[1]}'
 
-    def _grp(self, key: str) -> h5py.Group:
-        return cast(h5py.Group, self.f5[key])
-
-    def _scalar(self, grp: h5py.Group, key: str) -> float:
-        return float(cast(h5py.Dataset, grp[key])[()])
-
-    def _ds(self, grp: h5py.Group, key: str) -> np.ndarray:
-        return cast(h5py.Dataset, grp[key])[:]
 
     def _getVarsFromCase(self, cc) -> tuple[np.ndarray, np.ndarray]:
 
@@ -113,49 +114,23 @@ class tauSB(tauRamp):
         pass
 
 
-class tauColeman(flowclass):
+class tauColeman(tauRamp):
 
     cases = ('18B', '18C', '21E')
 
-    def __init__(self, delta_method: str = 'U'):
-        self.delta_method = delta_method
+    def __init__(self):
+        self.f5 = h5py.File('./Coleman.h5', 'r')
+        self.name = lambda cc: cc
         pass
 
-    def _getVarsFromCase(self, cc) -> tuple[np.ndarray, np.ndarray]:
-
-        ss = ColemanStats(cc)
-        ss.init_compute_deltas(self.delta_method)
-        ss.default_compute_d99_d1_d2()
-        ss.compute_tauw()  # this is actually 2tau!!!
-
-        X = np.vstack([ss.Ue, ss.delta, ss.d1, ss.d2,
-                       np.full_like(ss.Ue, ss.nu),
-                       compute_derivative(ss.x, ss.Pe), ss.M,
-                       compute_derivative(ss.x, ss.Pm[0])]).T
-
-        return X, ss.tauw.reshape(-1, 1)
-
-
-class tauBobke(flowclass):
+class tauBobke(tauRamp):
 
     cases = ('b1n', 'b2n', 'm13n', 'm16n', 'm18n')
 
-    def __init__(self, delta_method: str = 'U'):
-        self.delta_method = delta_method
+    def __init__(self):
+        self.f5 = h5py.File('./Bobke.h5', 'r')
+        self.name = lambda cc: cc
         pass
-
-    def _getVarsFromCase(self, cc) -> tuple[np.ndarray, np.ndarray]:
-
-        ss = BobkeStats(cc)
-        ss.init_compute_deltas(self.delta_method)
-        ss.default_compute_d99_d1_d2()
-        ss.compute_tauw()  # this is actually 2tau!!!
-
-        X = np.vstack([ss.Ue, ss.delta, ss.d1, ss.d2, ss.nu,
-                       compute_derivative(ss.x, ss.Pe), ss.M,
-                       compute_derivative(ss.x, ss.Pm[0])]).T
-
-        return X, ss.tauw.reshape(-1, 1)
 
 
 if __name__ == "__main__":
@@ -163,10 +138,12 @@ if __name__ == "__main__":
     mypg = pgdata()
     mypg.appenddata(tauRamp(), tauRamp.cases)
     mypg.appenddata(tauSB(), tauSB.cases)
+    mypg.appenddata(tauColeman(), tauColeman.cases)
+    mypg.appenddata(tauBobke(), tauBobke.cases)
 
     Vars = ['Ue', 'd1', 'd2', 'nu', 'dPe']
 
-    X, Y, basis_matrices = mypg.gettraindata(Vars, Ntrain=5_000)
+    X, Y, basis_matrices = mypg.gettraindata(Vars, Ntrain=8_000)
     Y_Ue = Y[:, [0]] / X[:, [0]]**2
 
     results = IT_PI_parallel.main(
@@ -177,13 +154,13 @@ if __name__ == "__main__":
         estimator="kraskov",
         estimator_params={"k": 5},
         optimize_output=False,
-        n_jobs=10,                  # How many cpus to use
+        n_jobs=8,                  # How many cpus to use
     )
 
     inc = results['input_coef']
     inc /= np.abs(inc).max(1)[:,None]
 
-    round_inc = np.round( inc , 1 )
+    round_inc = np.round( inc , 3 )
     print( 4*"\n", 80*"=", "\n  Approximated exponents for the variables:")
     print( "    ", Vars)
     for k in range(nin): print("    ", round_inc[k] )
