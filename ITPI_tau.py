@@ -15,9 +15,6 @@ class flowclass(ABC):
     def _getVarsFromCase(self, cc) -> tuple[np.ndarray, np.ndarray]:
         pass
 
-    def _grp(self, key: str) -> h5py.Group:
-        return cast(h5py.Group, self.f5[key])
-
     def _scalar(self, grp: h5py.Group, key: str) -> float:
         return float(cast(h5py.Dataset, grp[key])[()])
 
@@ -90,8 +87,7 @@ class tauRamp(flowclass):
 
     def _getVarsFromCase(self, cc) -> tuple[np.ndarray, np.ndarray]:
 
-        dat = self._grp(self.name(cc))
-        ue = self._ds(dat, 'Ue')
+        dat = cast(h5py.Group, self.f5[self.name(cc)])
         X = np.vstack([ue := self._ds(dat, 'Ue'),
                        self._ds(dat, 'delta'),
                        self._ds(dat, 'd1'),
