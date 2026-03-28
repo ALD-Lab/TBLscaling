@@ -1,20 +1,20 @@
-from ITPI_tau import *
-
+from ITPI_gen import *
 
 class pgdataU_stations(pgdata):
 
     _variables_all = ['y', 'Ue', 'delta', 'd1', 'd2',
-                      'nu', 'dPe', 'tauw', 'M']
+                      'nu', 'dPe', 'tauw', 'M', 'Ve', 'U', 'V']
 
     # NOTE: dP is the specific pressure gradient (1/rho dpdx) and tau is
     # tau/rho
-    # L  1  1  1  1  1  1  2  1  2  3
-    # M  0  0  1  0  0  0  0  0  0  0
-    # T  0 -1  1  0  0  0 -1 -2 -2 -2
-    _D_in = np.matrix('1  1  1  1  1  2  1 2 3; 0 -1  0  0  0 -1 -2 -2 -2')
+    # L  1  1  1  1  1  1  2  1  2  3  1  1  1
+    # M  0  0  1  0  0  0  0  0  0  0  0  0  0
+    # T  0 -1  1  0  0  0 -1 -2 -2 -2 -1 -1 -1
+    _D_in = np.matrix('1  1  1  1  1  2  1 2 3 1 1 1;' +
+                      '0 -1  0  0  0 -1 -2 -2 -2 -1 -1 -1')
 
-    def __init__(self) -> None:
-        super().__init__()
+    def __init__(self, outvar: str) -> None:
+        super().__init__(outvar)
         # Extra array to track which x-station each row belongs to.
         # Each station gets a unique integer ID across all appended datasets.
         self._station_idx = np.zeros(0, dtype=int)
@@ -29,14 +29,13 @@ class pgdataU_stations(pgdata):
                 new_cases.append(cc)
 
         for cc in new_cases:
-            X, Y, station_ids = flowtype._getVarsFromCase(cc)
+            X, station_ids = flowtype._getVarsFromCase(cc)
 
             # Offset station IDs so they are globally unique
             station_ids = station_ids + self._next_station_id
             self._next_station_id = int(station_ids.max()) + 1
 
-            self._X = np.vstack([self._X, X])
-            self._Y = np.vstack([self._Y, Y])
+            self._Data = np.vstack([self._Data, X])
             self._station_idx = np.concatenate(
                 [self._station_idx, station_ids])
             self.TotalCases.add(cc)
@@ -70,11 +69,12 @@ class pgdataU_stations(pgdata):
         return X_all[mask], Y_all[mask], basis_matrices
 
 
-class uRamp(tauRamp):
+class uRamp(genRamp):
 
-    # pyright: ignore
-    def _getVarsFromCase(self, cc) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        dat = self._grp(self.name(cc))
+    def _getVarsFromCase(self, cc) -> tuple[NDArray, NDArray]:
+
+        dat = cast(h5py.Group, self.f5[self.name(cc)])
+
         def getds(v): return self._ds(dat, v)
 
         Ue = getds('Ue')
@@ -97,62 +97,103 @@ class uRamp(tauRamp):
             mytile(getds('dPe')),
             mytile(getds('tauw')),
             mytile(getds('M')),
+            mytile(getds('Ve')),
+            getds('Um')[inds],
+            getds('Vm')[inds],
         ]).T
-
-        Y = getds('Um')[inds].reshape(-1, 1)
 
         # Build a per-point station index: each x-location (column) gets its
         # own integer id so we can group y-points by x-station later.
         x_ids = np.arange(Nx)
         station_ids = np.tile(x_ids, (Ny, 1))[inds]      # same mask as X
 
-        return X, Y, station_ids
+        return X, station_ids
+
+    def _getStationVars(self, cc, outvar: str, ix_: int, vars: list) -> tuple[NDArray, NDArray, NDArray]:
+
+        _variables_all = ['y', 'Ue', 'delta', 'd1', 'd2', 'nu', 'dPe', 'tauw', 
+                          'M', 'Ve', 'U', 'V']
 
 
-class uColeman(flowclass):
+        dat = cast(h5py.Group, self.f5[self.name(cc)])
+
+        # Use that last dimension
+        def getds(v): return self._ds(dat, v)[...,ix_]
+
+        Ue = getds('Ue')
+        delta = getds('delta')
+        y = self._ds(dat,'y')
+        Ny = y.size
+
+        inds = delta > y  # mask
+
+        def mytile(x_):
+            return np.tile(x_, (y.size))[inds]
+        print( y[inds,].shape )
+        print( mytile(Ue).shape )
+        X = np.vstack([
+            y[inds],
+            mytile(Ue),
+            mytile(delta),
+            mytile(getds('d1')),
+            mytile(getds('d2')),
+            np.full((inds.sum(),), self._scalar(dat, 'nu')),
+            mytile(getds('dPe')),
+            mytile(getds('tauw')),
+            mytile(getds('M')),
+            mytile(getds('Ve')),
+            getds('Um')[inds],
+            getds('Vm')[inds],
+        ]).T
+
+        # Build a per-point station index: each x-location (column) gets its
+        # own integer id so we can group y-points by x-station later.
+        ii = [_variables_all.index(x) for x in vars]
+
+        assert outvar in _variables_all
+        __iout = _variables_all.index(outvar)
+
+        return X[:, ii], X[:,[__iout]], getds('x')
+
+class uSB(uRamp):
+
+    cases = ((0.28, 65), (0.30, 65), (0.40, 45))
+
+    def __init__(self):
+        self.f5 = h5py.File('./BLsb.h5', 'r')
+        self.name = lambda nn: f"v{nn[0]:.2f}_s{nn[1]:.1f}"
+        pass
+
+
+class uColeman(uRamp):
 
     cases = ('18B', '18C', '21E')
 
-    def __init__(self, delta_method: str = 'U'):
-        self.delta_method = delta_method
+    def __init__(self):
+        self.f5 = h5py.File('./Coleman.h5', 'r')
+        self.name = lambda cc: cc
+        pass
 
-    def _getVarsFromCase(self, cc) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
-        ss = ColemanStats(cc)
-        ss.init_compute_deltas(self.delta_method)
-        ss.default_compute_d99_d1_d2()
-        ss.compute_tauw()
+class uBobke(uRamp):
 
-        inds = ss.delta > ss.y[:, None]
-        Ny = ss.y.size
-        Nx = ss.delta.size
+    cases = ('b1n', 'b2n', 'm13n', 'm16n', 'm18n')
 
-        def mytile(x_):
-            return np.tile(x_, (Ny, 1))[inds]
-
-        X = np.vstack([
-            np.tile(ss.y[:, None], (1, Nx))[inds],
-            mytile(ss.Ue), mytile(ss.delta),
-            mytile(ss.d1), mytile(ss.d2),
-            np.full((inds.sum(),), ss.nu),
-            mytile(compute_derivative(ss.x, ss.Pe)),
-            mytile(ss.tauw), mytile(ss.M),
-        ]).T
-
-        Y = ss.Um[inds].reshape(-1, 1)
-
-        x_ids = np.arange(Nx)
-        station_ids = np.tile(x_ids, (Ny, 1))[inds]
-
-        return X, Y, station_ids
+    def __init__(self):
+        self.f5 = h5py.File('./Bobke.h5', 'r')
+        self.name = lambda cc: cc
+        pass
 
 
 if __name__ == "__main__":
 
-    Nstations = 50   # number of x-stations sampled per iteration
+    Nstations = 500   # number of x-stations sampled per iteration
 
-    mypg = pgdataU_stations()
+    mypg = pgdataU_stations('U')
     mypg.appenddata(uRamp(), uRamp.cases)
+    mypg.appenddata(uColeman(), uColeman.cases)
+    mypg.appenddata(uSB(), uSB.cases)
+    mypg.appenddata(uBobke(), uBobke.cases)
 
     Vars = ['y', 'Ue', 'delta', 'd1', 'd2', 'nu']
 
@@ -167,7 +208,7 @@ if __name__ == "__main__":
         estimator="kraskov",
         estimator_params={"k": 5},
         n_jobs=8,
-        optimize_output=(oo := False),
+        optimize_output=False,
     )
 
     inc = results['input_coef']

@@ -14,32 +14,29 @@ This repository provides tools to (1) discover optimal dimensionless groups for 
 
 Wall-bounded turbulent flows under pressure gradients (favorable, adverse, and separated/reattaching) are challenging to describe with a unified scaling. This work uses information-theoretic Π-discovery (`IT_PI`) to identify — without assuming any functional form — the dimensionless groups that maximize predictive power for:
 
-- **Mean wall shear stress** `τ_w`: two groups (Π₁ᵗ, Π₂ᵗ) suffice.
-- **Mean velocity profile** `U/Uₑ`: three groups (Π₁ᵁ, Π₂ᵁ, Π₃ᵁ) are required.
+- **Mean wall shear stress** $\tau_w$: two groups ($\Pi_1^\tau$, $\Pi_2^\tau$) suffice.
+- **Mean velocity profile** $U/U_e$: three groups ($\Pi_1^U$, $\Pi_2^U$, $\Pi_3^U$) are required.
 
-The discovered groups depend only on streamwise-local quantities (`Uₑ`, `δ`, `δ*`, `θ`, `ν`, `dP̃ₑ`), yet implicitly encode upstream history effects.
+The discovered groups depend only on streamwise-local quantities ($U_e$, $\delta$, $\delta^*$, $\theta$, $\nu$, $\widetilde{dP}_e$), yet implicitly encode upstream history effects.
 
 ### Discovered Scaling Laws
 
-**Wall shear stress** (`Π°ᵗ = τ_w / ρUₑ²`):
+**Wall shear stress** — dimensionless output $\Pi_o^\tau = \tau_w / \rho U_e^2$:
 
-```
-Π₁ᵗ = θ^(3/4) ν^(1/4) / (Uₑ^(1/4) δ*)
+$$
+\Pi_1^\tau = \frac{\theta^{3/4}\,\nu^{1/4}}{U_e^{1/4}\,\delta^*}, \qquad
+\Pi_2^\tau = \gamma_P \frac{\delta^{*\,11/18}\,\nu^{4/9}\,|\widetilde{dP}_e|^{5/18}}{U_e\,\theta^{7/9}}
+$$
 
-Π₂ᵗ = γ_P  δ*^(11/18) ν^(4/9) |dP̃ₑ|^(5/18) / (Uₑ θ^(7/9))
-```
+**Mean velocity profile** — dimensionless output $\Pi_o^U = U/U_e$:
 
-**Mean velocity profile** (`Π°ᵁ = U/Uₑ`):
+$$
+\Pi_1^U = \frac{y^{2/9}\,\theta^{7/9}}{\delta^*}, \qquad
+\Pi_2^U = \frac{y\,\delta^{*\,2/3}\,\nu^{1/8}}{U_e^{1/8}\,\delta^{9/8}\,\theta^{2/3}}, \qquad
+\Pi_3^U = \frac{\theta^{4/5}\,\nu^{1/5}}{U_e^{1/5}\,\delta^*}
+$$
 
-```
-Π₁ᵁ = y^(2/9) θ^(7/9) / δ*
-
-Π₂ᵁ = y δ*^(2/3) ν^(1/8) / (Uₑ^(1/8) δ^(9/8) θ^(2/3))
-
-Π₃ᵁ = θ^(4/5) ν^(1/5) / (Uₑ^(1/5) δ*)
-```
-
-where `γ_P = sign(dP̃ₑ)` preserves pressure-gradient direction.
+where $\gamma_P = \text{sign}(\widetilde{dP}_e)$ preserves the pressure-gradient direction, and $\widetilde{dP}_e = (1/\rho)\,dP_e/dx$.
 
 ---
 
@@ -93,7 +90,7 @@ Each group must contain the following datasets:
 | `d1` | Displacement thickness δ* |
 | `d2` | Momentum thickness θ |
 | `nu` | Kinematic viscosity (scalar) |
-| `dPe` | Specific pressure gradient `(1/ρ) dPₑ/dx` |
+| `dPe` | Specific pressure gradient $(1/\rho) dP_e/dx$ |
 | `M` | Momentum integral (Gungor convention) |
 | `dPw` | Wall pressure gradient |
 | `tauw` | Wall shear stress τ_w |
@@ -144,7 +141,7 @@ This:
 2. Splits data 80/20 into train and test sets.
 3. Trains a KAN with 2 hidden layers (2 neurons each, cubic B-splines, 3 knots).
 4. Saves the model to `tau_kan_model_test.nndict`.
-5. Plots (a) the model surface over (Π₁ᵗ, Π₂ᵗ) and (b) a scatter/KDE comparison of predicted vs. actual Π°ᵗ.
+5. Plots (a) the model surface over $(\Pi^\tau_1, \Pi^\tau_2)$ and (b) a scatter/KDE comparison of predicted vs. actual $\Pi^\tau_o$.
 
 **Toggle training vs. loading** with the `trainflag` variable:
 
@@ -158,18 +155,6 @@ trainflag = False  # load saved model
 ---
 
 ## Module Reference
-
-### `torchNNs.py`
-
-| Class / Function | Description |
-|---|---|
-| `mlp` | Standard multi-layer perceptron with normalization buffers. |
-| `mlp2to1` | Two-branch MLP (encodes an intermediate representation). |
-| `KANLayer` | Single KAN layer with learnable B-spline activations (Cox–de Boor recursion). |
-| `kan` | Full KAN model stacking `KANLayer` modules. |
-| `train(model, Pin, Pou, ...)` | Training loop with Adam optimizer, LR scheduling, and train/val split. |
-
-All models expose `predict_PIout_from_PIin(PIin)`, which applies stored input/output normalization automatically at inference time.
 
 ### `ITPI_tau.py`
 
@@ -195,11 +180,9 @@ All models expose `predict_PIout_from_PIin(PIin)`, which applies stored input/ou
 If you use this code, please cite:
 
 ```bibtex
-@article{arranz2025unified,
+@article{arranz2026unified,
   title   = {Unified scaling laws for turbulent boundary layers across flow regimes},
   author  = {Arranz, Gonzalo and Lozano-Dur\'{a}n, Adri\'{a}n},
-  journal = {Physical Review Letters},
-  year    = {2025},
 }
 ```
 
@@ -218,8 +201,3 @@ and the IT-Π methodology:
 
 ---
 
-## Contact
-
-Gonzalo Arranz — `garranz@caltech.edu`  
-Adrián Lozano-Durán — `adrianld@caltech.edu`  
-Graduate Aerospace Laboratories, California Institute of Technology
