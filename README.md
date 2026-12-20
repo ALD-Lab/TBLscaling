@@ -8,6 +8,8 @@ Code accompanying the paper:
 
 This repository provides tools to (1) discover optimal dimensionless groups for turbulent boundary layer (TBL) quantities using the information-theoretic formulation of the Buckingham-Π theorem, and (2) train Kolmogorov–Arnold Network (KAN) surrogate models on the identified dimensionless groups.
 
+> Pretrained models for the mean velocity profile and wall shear stress are **coming soon**.
+
 ---
 
 ## Overview
