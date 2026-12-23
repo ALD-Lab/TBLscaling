@@ -66,16 +66,14 @@ The repository includes `IT_PI/`. For details of the method, see [Yuan and Lozan
 
 ## Simulation data
 
-The scripts read HDF5 files from the working directory. The public download is currently unavailable. See [issue #1](https://github.com/ALD-Lab/TBLscaling/issues/1) for updates.
+Download the HDF5 files from [TBLscaling Simulation Data v1.0](https://github.com/ALD-Lab/TBLscaling/releases/tag/data-v1.0) using the links below. Place them in the repository root and run the scripts from that directory. Group discovery uses all four files. The wall shear training example uses only `BLramp.h5` and `BLsb.h5`.
 
-If you already have the files, place them in the repository root. Group discovery uses all four files. The wall shear training example uses only `BLramp.h5` and `BLsb.h5`.
-
-| File | Flow cases | HDF5 groups |
+| Download | Flow cases | HDF5 groups |
 | --- | --- | --- |
-| `BLramp.h5` | Ramp flows | `Re{Re}_alp{α}` with `Re` = 300 or 670 and `α` = −4, −3, −2, −1, 5, 10, 15, or 20 |
-| `BLsb.h5` | Separation bubbles | `v0.28_s65.0`, `v0.30_s65.0`, `v0.40_s45.0` |
-| `Coleman.h5` | Coleman et al., direct numerical simulations | `18B`, `18C`, `21E` |
-| `Bobke.h5` | [Bobke et al., large-eddy simulations](https://www.mech.kth.se/~rvinuesa/APGData/) | `b1n`, `b2n`, `m13n`, `m16n`, `m18n` |
+| [`BLramp.h5`](https://github.com/ALD-Lab/TBLscaling/releases/download/data-v1.0/BLramp.h5) | Ramp flows | `Re{Re}_alp{α}` with `Re` = 300 or 670 and `α` = −4, −3, −2, −1, 5, 10, 15, or 20 |
+| [`BLsb.h5`](https://github.com/ALD-Lab/TBLscaling/releases/download/data-v1.0/BLsb.h5) | Separation bubbles | `v0.28_s65.0`, `v0.30_s65.0`, `v0.40_s45.0` |
+| [`Coleman.h5`](https://github.com/ALD-Lab/TBLscaling/releases/download/data-v1.0/Coleman.h5) | Coleman et al., direct numerical simulations | `18B`, `18C`, `21E` |
+| [`Bobke.h5`](https://github.com/ALD-Lab/TBLscaling/releases/download/data-v1.0/Bobke.h5) | [Bobke et al., large-eddy simulations](https://www.mech.kth.se/~rvinuesa/APGData/) | `b1n`, `b2n`, `m13n`, `m16n`, `m18n` |
 
 ### HDF5 fields
 
