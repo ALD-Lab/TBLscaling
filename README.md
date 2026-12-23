@@ -1,207 +1,158 @@
 # Unified Scaling Laws for Turbulent Boundary Layers
 
-Code accompanying the paper:
+Explore [model evaluation results for over 400 cases and subcases](https://www.ald-lab.com/blog/unified-scaling-turbulent-boundary-layers) on the ALD Lab blog. The interactive plots compare predicted mean velocity profiles and wall shear stress with data from experiments and simulations.
 
-> **Unified scaling laws for turbulent boundary layers across flow regimes**  
-> Gonzalo Arranz and Adrián Lozano-Durán  
-> California Institute of Technology
+**Gonzalo Arranz** (Caltech) and **Adrián Lozano-Durán** (Caltech and MIT)  
+[Unified scaling laws for turbulent boundary layers across flow regimes](https://doi.org/10.1103/xkjx-m38x) · *Physical Review Letters* · [arXiv preprint](https://arxiv.org/abs/2604.09947)
 
-This repository provides tools to (1) discover optimal dimensionless groups for turbulent boundary layer (TBL) quantities using the information-theoretic formulation of the Buckingham-Π theorem, and (2) train Kolmogorov–Arnold Network (KAN) surrogate models on the identified dimensionless groups.
+The code uses information theory to identify which dimensionless groups best predict the mean flow in turbulent boundary layers. A separate example shows how to train a Kolmogorov–Arnold network (KAN) to predict mean wall shear stress.
 
 > Pretrained models for the mean velocity profile and wall shear stress are **coming soon**.
 
----
+## Scaling laws
 
-## Overview
+Three dimensionless groups describe the mean velocity profile, and two describe the mean wall shear stress. The study covers favorable, zero, and adverse pressure gradients, including flows that separate and reattach.
 
-Wall-bounded turbulent flows under pressure gradients (favorable, adverse, and separated/reattaching) are challenging to describe with a unified scaling. This work uses information-theoretic Π-discovery (`IT_PI`) to identify — without assuming any functional form — the dimensionless groups that maximize predictive power for:
+All inputs come from the same streamwise station $x$. The displacement thickness $\delta_{\ast}$ and momentum thickness $\theta$ carry information about the upstream flow.
 
-- **Mean wall shear stress** $\tau_w$: two groups ($\Pi_1^\tau$, $\Pi_2^\tau$) suffice.
-- **Mean velocity profile** $U/U_e$: three groups ($\Pi_1^U$, $\Pi_2^U$, $\Pi_3^U$) are required.
+### Mean velocity profile
 
-The discovered groups depend only on streamwise-local quantities ($U_e$, $\delta$, $\delta^*$, $\theta$, $\nu$, $\widetilde{dP}_e$), yet implicitly encode upstream history effects.
+The model predicts $U/U_e$ from three dimensionless inputs.
 
-### Discovered Scaling Laws
-
-**Wall shear stress** — dimensionless output $\Pi_o^\tau = \tau_w / \rho U_e^2$:
-
-$$
-\Pi_1^\tau = \frac{\theta^{3/4}\,\nu^{1/4}}{U_e^{1/4}\,\delta^*}, \qquad
-\Pi_2^\tau = \gamma_P \frac{\delta^{*\,11/18}\,\nu^{4/9}\,|\widetilde{dP}_e|^{5/18}}{U_e\,\theta^{7/9}}
-$$
-
-**Mean velocity profile** — dimensionless output $\Pi_o^U = U/U_e$:
-
-$$
-\Pi_1^U = \frac{y^{2/9}\,\theta^{7/9}}{\delta^*}, \qquad
-\Pi_2^U = \frac{y\,\delta^{*\,2/3}\,\nu^{1/8}}{U_e^{1/8}\,\delta^{9/8}\,\theta^{2/3}}, \qquad
-\Pi_3^U = \frac{\theta^{4/5}\,\nu^{1/5}}{U_e^{1/5}\,\delta^*}
-$$
-
-where $\gamma_P = \text{sign}(\widetilde{dP}_e)$ preserves the pressure-gradient direction, and $\widetilde{dP}_e = (1/\rho)\,dP_e/dx$.
-
----
-
-## Repository Structure
-
-```
-.
-├── ITPI_tau.py          # IT-Π discovery for wall shear stress (τ_w)
-├── ITPI_U.py            # IT-Π discovery for mean velocity profiles
-├── ITPI_U_stations.py   # Station-based variant of IT-Π for velocity profiles
-├── torchNNs.py          # Neural network architectures (MLP, KAN)
-├── train_tau_kan.py     # Train KAN model for τ_w prediction
-├── IT_PI/               # Information-theoretic Π-theorem library (dependency)
-└── *.h5                 # HDF5 simulation databases (not included; see Data)
+```math
+\Pi_1^U = \frac{y^{2/9}\theta^{7/9}}{\delta_{\ast}}, \qquad
+\Pi_2^U = \frac{y\,\delta_{\ast}^{2/3}\nu^{1/8}}{U_e^{1/8}\delta^{9/8}\theta^{2/3}}, \qquad
+\Pi_3^U = \frac{\theta^{4/5}\nu^{1/5}}{U_e^{1/5}\delta_{\ast}}
 ```
 
----
+Here $U$ is the mean streamwise velocity at distance $y$ from the wall, $U_e$ is the edge velocity, $\delta$ is the boundary-layer thickness, and $\nu$ is the kinematic viscosity. At a given station, only the first two groups vary with $y$.
 
-## Dependencies
+### Mean wall shear stress
 
-```
-numpy
-scipy
-h5py
-torch
-scikit-learn
-matplotlib
+In the paper, we obtain the mean wall shear stress from the slope of the predicted velocity profile at the wall.
+
+```math
+\tau_w = \rho \nu \left.\frac{\partial U}{\partial y}\right|_{y=0}
 ```
 
-The `IT_PI` package (information-theoretic Buckingham-Π implementation) is also required. See [Yuan & Lozano-Durán, *Nat. Commun.* 16, 9171 (2025)](https://doi.org/10.1038/s41467-025-64270-z).
+We express the resulting prediction for $\tau_w/(\rho U_e^2)$ in terms of two dimensionless inputs.
 
----
+```math
+\Pi_1^\tau = \frac{\theta^{3/4}\nu^{1/4}}{U_e^{1/4}\delta_{\ast}}, \qquad
+\Pi_2^\tau = \gamma_P \frac{\delta_{\ast}^{11/18}\nu^{4/9}|d\tilde{P}_e|^{5/18}}{U_e\,\theta^{7/9}}
+```
 
-## Data
+Here $\rho$ is the fluid density and $d\tilde{P}_e = (1/\rho)\mathrm{d}P_e/\mathrm{d}x$ is the pressure gradient at the boundary-layer edge divided by density. The factor $\gamma_P$ preserves the sign of the pressure gradient. When the gradient is zero, $\gamma_P = 1$ and $\Pi_2^\tau = 0$.
 
-The code expects HDF5 databases in the working directory. They can be accessed
-from:
-[https://caltech.box.com/s/yj3mbypzw25pevoc3ia85p6oazk1oiuc](https://caltech.box.com/s/yj3mbypzw25pevoc3ia85p6oazk1oiuc)
+## Repository contents
 
-| File | Contents |
-|---|---|
-| `BLramp.h5` | Ramp cases — `Re{Re}_alp{α}` groups, `α ∈ {-4,-3,-2,-1,5,10,15,20}`, `Re ∈ {300, 670}` |
-| `BLsb.h5` | Separation bubble cases — `v{v:.2f}_s{s:.1f}` groups |
-| `Coleman.h5` | Coleman et al. DNS cases — `18B`, `18C`, `21E` |
-| `Bobke.h5` | Bobke et al. DNS cases — `b1n`, `b2n`, `m13n`, `m16n`, `m18n` |
+| File or directory | Purpose |
+| --- | --- |
+| [`IT_PI/`](IT_PI/) | Serial and parallel implementations of the information-theoretic Buckingham Π method (IT-Π). |
+| [`ITPI_tau.py`](ITPI_tau.py) | Load simulation data and identify dimensionless groups for mean wall shear stress. |
+| [`ITPI_U_stations.py`](ITPI_U_stations.py) | Sample complete stations for mean velocity analysis. This example is incomplete. |
+| [`train_tau_kan.py`](train_tau_kan.py) | Train or load a KAN that predicts mean wall shear stress directly. |
+| [`torchNNs.py`](torchNNs.py) | PyTorch implementations of multilayer perceptrons and KANs, with training routines. |
 
-Each group must contain the following datasets:
+## Setup
 
-| Dataset | Description |
-|---|---|
-| `Ue` | Edge velocity (streamwise array) |
-| `delta` | Boundary-layer thickness δ |
-| `d1` | Displacement thickness δ* |
-| `d2` | Momentum thickness θ |
-| `nu` | Kinematic viscosity (scalar) |
-| `dPe` | Specific pressure gradient $(1/\rho) dP_e/dx$ |
-| `M` | Momentum integral (Gungor convention) |
-| `dPw` | Wall pressure gradient |
-| `tauw` | Wall shear stress τ_w |
-| `Um` | Mean streamwise velocity field (Ny × Nx) |
-| `y` | Wall-normal coordinate array |
+Use Python 3.10 or later. Run all commands from the repository root.
 
----
+```bash
+python -m pip install numpy scipy h5py torch scikit-learn matplotlib cma
+```
 
-## Usage
+The repository includes `IT_PI/`. For details of the method, see [Yuan and Lozano-Durán (2025)](https://doi.org/10.1038/s41467-025-64425-8).
 
-### 1. Discovering dimensionless groups for `τ_w`
+## Simulation data
+
+The scripts read HDF5 files from the working directory. The public download is currently unavailable. See [issue #1](https://github.com/ALD-Lab/TBLscaling/issues/1) for updates.
+
+If you already have the files, place them in the repository root. Group discovery uses all four files. The wall shear training example uses only `BLramp.h5` and `BLsb.h5`.
+
+| File | Flow cases | HDF5 groups |
+| --- | --- | --- |
+| `BLramp.h5` | Ramp flows | `Re{Re}_alp{α}` with `Re` = 300 or 670 and `α` = −4, −3, −2, −1, 5, 10, 15, or 20 |
+| `BLsb.h5` | Separation bubbles | `v0.28_s65.0`, `v0.30_s65.0`, `v0.40_s45.0` |
+| `Coleman.h5` | Coleman et al., direct numerical simulations | `18B`, `18C`, `21E` |
+| `Bobke.h5` | [Bobke et al., large-eddy simulations](https://www.mech.kth.se/~rvinuesa/APGData/) | `b1n`, `b2n`, `m13n`, `m16n`, `m18n` |
+
+### HDF5 fields
+
+The wall shear scripts read the following fields from each group.
+
+| Field | Meaning |
+| --- | --- |
+| `Ue`, `delta` | Edge velocity and boundary-layer thickness |
+| `d1`, `d2` | Displacement thickness and momentum thickness |
+| `nu` | Kinematic viscosity, stored as a scalar |
+| `dPe` | Edge pressure gradient divided by density |
+| `M`, `dPw` | Momentum integral and wall pressure gradient |
+| `tauw` | Mean wall shear stress divided by density, $\tau_w/\rho$ |
+
+The velocity example also uses `y` (wall-normal coordinate), `Ve` (wall-normal edge velocity), and `Um` and `Vm` (mean streamwise and wall-normal velocity fields). Its single-station helper reads `x` (streamwise coordinate).
+
+## Examples
+
+### Identify the wall shear groups
 
 ```bash
 python ITPI_tau.py
 ```
 
-This loads all databases, samples `Ntrain = 8000` points, computes the null-space basis for the chosen variable set, and runs the IT-Π parallel optimizer. The output is the matrix of optimal exponents for the selected variables.
+The script randomly samples 8,000 points across the four databases. It uses IT-Π to find two groups from `Ue`, `d1`, `d2`, `nu`, and `dPe`, then prints the normalized exponents in that order. The default parallel search uses eight workers. Adjust `n_jobs` to change this setting.
 
-**Key parameters** (edit at the bottom of `ITPI_tau.py`):
+### Train a wall shear model
 
-```python
-Vars  = ['Ue', 'd1', 'd2', 'nu', 'dPe']   # input variables
-nin   = 2                                    # number of dimensionless groups
-```
+This example trains a KAN to predict $\tau_w/(\rho U_e^2)$ directly from $\Pi_1^\tau$ and $\Pi_2^\tau$ using the simulated wall shear as the target. The script specifies the exponents in the array `e`, so you can run it independently of the discovery step.
 
-### 2. Discovering dimensionless groups for `U`
-
-```bash
-python ITPI_U.py
-```
-
-Loops over `num_input ∈ {1, 2, 3}` and saves `.npz` result files per iteration. Results are written to `<datapath>/npzs/`.
-
-```bash
-python ITPI_U_stations.py
-```
-
-Alternative version that samples whole x-stations (rather than individual points) to avoid spatial correlation bias. Use `Nstations` to control the sample size.
-
-### 3. Training the KAN model for `τ_w`
+Before training, check the `device` argument in `train_tau_kan.py`. The default is `'mps'` for supported Macs. Use `'cuda'` for a CUDA-enabled GPU or `'cpu'` for a CPU.
 
 ```bash
 python train_tau_kan.py
 ```
 
-This:
-1. Computes Π inputs from the discovered exponent matrix `e`.
-2. Splits data 80/20 into train and test sets.
-3. Trains a KAN with 2 hidden layers (2 neurons each, cubic B-splines, 3 knots).
-4. Saves the model to `tau_kan_model_test.nndict`.
-5. Plots (a) the model surface over $(\Pi^\tau_1, \Pi^\tau_2)$ and (b) a scatter/KDE comparison of predicted vs. actual $\Pi^\tau_o$.
+The script randomly splits individual samples into approximately 64% for training, 16% for validation, and 20% for testing. Samples from the same flow case can appear in multiple sets.
 
-**Toggle training vs. loading** with the `trainflag` variable:
+- With `trainflag = True`, the script trains a KAN with two hidden layers of two units each for 1,000 epochs. The network uses cubic B-splines with `num_knots = 3`. The script saves the weights to `tau_kan_model_test.nndict`, overwriting any existing file of that name.
+- With `trainflag = False`, the script loads those local weights. It still reads the data and draws a new random split.
 
-```python
-trainflag = True   # train from scratch
-trainflag = False  # load saved model
-```
+The script creates a contour plot of the model response and a comparison of predicted and reference values. To display the figures when running from a terminal, add `plt.show()` at the end of the script.
 
-**Device selection**: change `device='mps'` to `'cuda'` or `'cpu'` as appropriate.
+### Mean velocity example
 
----
+`ITPI_U_stations.py` is designed to sample 500 streamwise stations and select all points with $y < \delta$ at each station. The example cannot run as distributed. It imports `ITPI_gen`, which is missing from the repository, and expects a `Vm` field that is absent from all three groups in the archived `BLsb.h5` file.
 
-## Module Reference
+## Module reference
 
-### `ITPI_tau.py`
-
-| Class | Description |
-|---|---|
-| `pgdata` | Container for multi-case TBL data. Handles appending, variable selection, and basis matrix computation. |
-| `tauRamp` | Loads ramp cases from `BLramp.h5`. |
-| `tauSB` | Loads separation-bubble cases from `BLsb.h5`. |
-| `tauColeman` | Loads Coleman DNS cases from `Coleman.h5`. |
-| `tauBobke` | Loads Bobke DNS cases from `Bobke.h5`. |
-
-### `ITPI_U_stations.py`
-
-| Class | Description |
-|---|---|
-| `pgdataU_stations` | Extends `pgdata` with per-station indexing for spatially aware sampling. |
-| `uRamp` / `uSB` / `uColeman` / `uBobke` | Dataset loaders that build `(X, station_ids)` arrays. |
-
----
+| Module | Data container | Loaders for ramp, separation bubble, Coleman, and Bobke cases |
+| --- | --- | --- |
+| `ITPI_tau.py` | `pgdata` | `tauRamp`, `tauSB`, `tauColeman`, `tauBobke` |
+| `ITPI_U_stations.py` | `pgdataU_stations` | `uRamp`, `uSB`, `uColeman`, `uBobke` |
 
 ## Citation
 
-If you use this code, please cite:
+Please cite the [scaling laws paper](https://arxiv.org/abs/2604.09947) and the [IT-Π method](https://www.nature.com/articles/s41467-025-64425-8) if you use this work.
 
 ```bibtex
-@article{arranz2026unified,
-  title   = {Unified scaling laws for turbulent boundary layers across flow regimes},
-  author  = {Arranz, Gonzalo and Lozano-Dur\'{a}n, Adri\'{a}n},
+@misc{arranz2026unified,
+  title         = {Unified scaling laws for turbulent boundary layers across flow regimes},
+  author        = {Arranz, Gonzalo and Lozano-Dur\'{a}n, Adri\'{a}n},
+  year          = {2026},
+  note          = {Accepted for publication in Physical Review Letters},
+  doi           = {10.1103/xkjx-m38x},
+  eprint        = {2604.09947},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2604.09947}
 }
-```
 
-and the IT-Π methodology:
-
-```bibtex
 @article{yuan2025dimensionless,
   title   = {Dimensionless learning based on information},
-  author  = {Yuan, Y. and Lozano-Dur\'{a}n, A.},
+  author  = {Yuan, Yuan and Lozano-Dur\'{a}n, Adri\'{a}n},
   journal = {Nature Communications},
   volume  = {16},
   pages   = {9171},
   year    = {2025},
+  doi     = {10.1038/s41467-025-64425-8}
 }
 ```
-
----
-
